@@ -14,4 +14,4 @@ export const hub: Hub = (g.__eyeHub ??= {
 export function emit(e: HubEvent) {
   for (const l of hub.listeners) l(e);
 }
-export const emitState = () => emit({ type: "state", state: hub.state });
+export const emitState = () => emit({ type: "state", state: hub.state, now: Date.now() });

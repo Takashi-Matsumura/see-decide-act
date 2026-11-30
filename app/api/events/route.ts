@@ -31,7 +31,7 @@ export async function GET(req: Request) {
         hub.listeners.delete(push);
       };
       hub.listeners.add(push);
-      push({ type: "state", state: hub.state });
+      push({ type: "state", state: hub.state, now: Date.now() });
       req.signal.addEventListener("abort", () => {
         stop();
         try {

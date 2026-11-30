@@ -19,6 +19,7 @@ type Phase = "idle" | "opening" | "listening" | "thinking";
 const LABEL: Record<Phase, string> = {
   idle: "話しかける", opening: "準備中…", listening: "聞いています（タップで終了）", thinking: "考えています…",
 };
+const SHORT: Record<Phase, string> = { idle: "話す", opening: "…", listening: "終了", thinking: "…" };
 
 type Props = {
   /** いま画面に出ている確認。話し始めた時点のものにだけ答える */
@@ -28,12 +29,14 @@ type Props = {
   /** 録音が終わったら呼ぶ（失敗時も必ず） */
   onClose: () => void;
   say: (text: string) => void;
+  /** 聞こえた言葉やエラーを、画面の上に出す */
+  onNote: (text: string, bad?: boolean) => void;
+  /** 小さく出す。録音が途切れないよう、同じ部品のまま大きさだけを変える */
+  compact: boolean;
 };
 
-export function Talk({ pendingId, onOpen, onClose, say }: Props) {
+export function Talk({ pendingId, onOpen, onClose, say, onNote, compact }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
-  const [heard, setHeard] = useState("");
-  const [error, setError] = useState("");
   const stop = useRef(() => {});
   const gone = useRef(false);
 
@@ -49,8 +52,7 @@ export function Talk({ pendingId, onOpen, onClose, say }: Props) {
     if (phase === "listening") return stop.current();
     if (phase !== "idle") return;
     const answering = pendingId;
-    setError("");
-    setHeard("");
+    onNote("");
     setPhase("opening");
     const ctx = onOpen();
     let mic: MediaStream | null = null;
@@ -85,14 +87,14 @@ export function Talk({ pendingId, onOpen, onClose, say }: Props) {
         method: "POST", body: wav, headers: { "X-Eye-Pending": answering },
       });
       const out = await res.json();
-      if (!res.ok) setError(out.error ?? "声の指示を処理できませんでした");
+      if (!res.ok) onNote(out.error ?? "声の指示を処理できませんでした", true);
       else {
-        setHeard(out.heard);
+        onNote(out.heard ? `聞こえた言葉: ${out.heard}` : out.say);
         say(out.say);
       }
     } catch (e) {
       const denied = e instanceof Error && e.name === "NotAllowedError";
-      setError(denied ? "マイクの使用を許可してください" : "声の指示を送れませんでした");
+      onNote(denied ? "マイクの使用を許可してください" : "声の指示を送れませんでした", true);
     } finally {
       close();
       setPhase("idle");
@@ -100,15 +102,12 @@ export function Talk({ pendingId, onOpen, onClose, say }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <button
-        type="button" onClick={talk} disabled={phase === "opening" || phase === "thinking"}
-        className={`btn h-14 ${phase === "listening" ? "bg-alert!" : ""} disabled:opacity-60`}
-      >
-        {LABEL[phase]}
-      </button>
-      <p role="status" className="text-sm text-muted empty:hidden">{heard && `聞こえた言葉: ${heard}`}</p>
-      <p role="alert" className="text-sm text-alert empty:hidden">{error}</p>
-    </div>
+    <button
+      type="button" onClick={talk} disabled={phase === "opening" || phase === "thinking"}
+      aria-label={LABEL[phase]}
+      className={`btn h-16 ${compact ? "order-1 w-24 px-2" : "order-2 flex-1"} ${phase === "listening" ? "bg-arm!" : compact ? "bg-panel! text-paper!" : ""} disabled:opacity-60`}
+    >
+      {(compact ? SHORT : LABEL)[phase]}
+    </button>
   );
 }

@@ -12,7 +12,7 @@ const summary = (r: Result) =>
     : `${r.cause ? `自動（${r.cause}） ` : ""}${r.text} → ${r.answer}`;
 
 export function Console() {
-  const { state, results, preview, error, online, halted, command } = useHub();
+  const { state, results, preview, error, online, halted, skew, command } = useHub();
   // 見張りの判断が入っても、再生中のロボットを画面から消さない
   const now = results[0];
   const acted = results.find((r) => r.kind !== "sensor");
@@ -33,7 +33,7 @@ export function Console() {
           <p className="rounded-md bg-panel p-8 text-center text-muted">iPhone の映像を待っています</p>
         )}
         <p role="alert" className="text-sm text-alert empty:hidden">{error}</p>
-        <Controls state={state} command={command} />
+        <Controls state={state} command={command} skew={skew} />
       </div>
       <div className="flex flex-col gap-5">
         {last ? (

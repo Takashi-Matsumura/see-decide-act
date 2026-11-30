@@ -10,7 +10,7 @@ function exact(s: string): string | null {
 /** 声の指示から、承諾を求める内容を作る。そのまま実行できないものは null */
 export function buildPending(
   op: Pending["op"], rawText: string, rawAction: string, heard: string,
-): Omit<Pending, "id"> | null {
+): Omit<Pending, "id" | "expires"> | null {
   const text = exact(rawText);
   const action = exact(rawAction);
   if (!text || action === null || (op === "addSensor" && !action)) return null;

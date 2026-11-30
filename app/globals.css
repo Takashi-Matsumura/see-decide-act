@@ -33,6 +33,55 @@ body {
   .field {
     @apply min-h-11 rounded-md border border-line bg-panel px-3 text-base text-paper;
   }
+  /* iPhone の画面。スクロールさせず、操作は必ず下（横向きでは右）の帯に置く */
+  .eye-shell {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    overscroll-behavior: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .eye-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    background: #000;
+    container-type: size;
+  }
+  .eye-fit {
+    @apply absolute inset-0 flex items-center justify-center;
+  }
+  .eye-card {
+    @apply absolute inset-x-3 bottom-3 flex max-h-[70%] flex-col justify-end;
+  }
+  .eye-sheet:not([hidden]) {
+    @apply absolute inset-0 overflow-y-auto bg-ink p-4;
+  }
+  .eye-bar {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .eye-shell {
+      flex-direction: row;
+    }
+    .eye-bar {
+      width: 11rem;
+      flex-direction: column-reverse;
+    }
+    .eye-bar > .btn {
+      width: 100% !important;
+      flex: none !important;
+    }
+  }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-eye;
   }

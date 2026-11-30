@@ -11,10 +11,13 @@ const TABS = [
 
 type Props = {
   state: HubState;
+  /** 指定すると、確認と依頼の表示を省く（iPhone では別の場所に出す） */
+  onSent?: () => void;
+  skew?: number;
   command: (b: { op: string; text?: string; action?: string; id?: string }) => Promise<boolean>;
 };
 
-export function Controls({ state, command }: Props) {
+export function Controls({ state, command, onSent, skew = 0 }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0]);
   const { pending } = state;
   const [text, setText] = useState("");
@@ -27,12 +30,17 @@ export function Controls({ state, command }: Props) {
     if (!ok) return;
     setText("");
     setAction("");
+    onSent?.();
   }
 
   return (
     <section className="flex flex-col gap-3">
-      {pending && (
-        <Confirm key={pending.id} pending={pending} onAnswer={(op) => command({ op, id: pending.id })} />
+      {pending && !onSent && (
+        <Confirm
+          key={pending.id} pending={pending} deadline={pending.expires + skew}
+          onConfirm={() => command({ op: "confirm", id: pending.id })}
+          onReject={() => command({ op: "reject", id: pending.id })}
+        />
       )}
       <div className="flex gap-2">
         {TABS.map((t) => (
@@ -58,7 +66,7 @@ export function Controls({ state, command }: Props) {
         )}
         <button className="btn">{tab.go}</button>
       </form>
-      {state.task && (
+      {state.task && !onSent && (
         <p className="flex items-center justify-between gap-2 text-sm">
           <span>
             {state.task.cause ? `自動（${state.task.cause}）` : "依頼中"}: {state.task.text}

@@ -10,6 +10,7 @@ export function useHub(onResult?: (r: Result) => void) {
   const [results, setResults] = useState<Result[]>([]);
   const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
+  const [skew, setSkew] = useState(0);
   const [online, setOnline] = useState(false);
   const [halted, setHalted] = useState(false);
   const handler = useRef(onResult);
@@ -23,7 +24,10 @@ export function useHub(onResult?: (r: Result) => void) {
     es.onerror = () => setOnline(false);
     es.onmessage = (m) => {
       const e: HubEvent = JSON.parse(m.data);
-      if (e.type === "state") setState(e.state);
+      if (e.type === "state") {
+        setState(e.state);
+        setSkew(Date.now() - e.now);
+      }
       else if (e.type === "preview") setPreview(e.frame);
       else if (e.type === "stop") setHalted(true);
       else if (e.type === "failure") setError(e.message);
@@ -38,6 +42,8 @@ export function useHub(onResult?: (r: Result) => void) {
   }, []);
 
   const command = useCallback(async (body: { op: string; text?: string; action?: string; id?: string }) => {
+    // 通信が遅くても切れていても、画面のロボットはその場で止める
+    if (body.op === "cancel") setHalted(true);
     try {
       const res = await fetch("/api/command", {
         method: "POST",
@@ -52,5 +58,5 @@ export function useHub(onResult?: (r: Result) => void) {
     }
   }, []);
 
-  return { state, results, preview, error, online, halted, command };
+  return { state, results, preview, error, online, halted, skew, command };
 }

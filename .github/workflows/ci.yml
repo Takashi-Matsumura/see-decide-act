@@ -26,4 +26,5 @@ jobs:
       - run: npx next typegen
       - run: npm run typecheck
       - run: npm run lint
+      - run: npx playwright install --with-deps --only-shell chromium
       - run: npm test
