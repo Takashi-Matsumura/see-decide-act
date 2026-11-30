@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanAction, decodeWav, encodeWav, hasVoice, isStop, MAX_SECONDS, RATE } from "../lib/voice.ts";
+import {
+  cleanAction, decodeWav, encodeWav, hasVoice, isNo, isStop, isUnclear, isYes, MAX_SECONDS, RATE,
+} from "../lib/voice.ts";
 
 const tone = (n, a) => Int16Array.from({ length: n }, (_, i) => a * Math.sin(i / 10));
 
@@ -33,3 +35,12 @@ for (const s of ["教えて", "知らせて", "知らせてください", "声�
   test(`知らせるだけ: ${s}`, () => assert.equal(cleanAction(s), ""));
 for (const s of ["箱に運んで", "ペンを取って", "呼び鈴を取って"])
   test(`行動: ${s}`, () => assert.equal(cleanAction(s), s));
+
+const YES = ["実行して", "実行して。", "はい、実行して。", "実行してください", "実行します"];
+const NO = ["いいえ", "いいえ。", "違う", "違います", "だめ", "ダメです", "いや、違います", "取り消して"];
+const UNCLEAR = ["実行", "実行。", "はい", "はい。", "はい、はい", "うん", "OK", "お願いします", "あい", "いいです", "いいよ", "大丈夫です", "結構です"];
+for (const s of YES) test(`承諾: ${s}`, () => assert.deepEqual([isYes(s), isNo(s), isUnclear(s), isStop(s)], [true, false, false, false]));
+for (const s of NO) test(`断り: ${s}`, () => assert.deepEqual([isYes(s), isNo(s)], [false, true]));
+for (const s of UNCLEAR) test(`曖昧: ${s}`, () => assert.deepEqual([isYes(s), isNo(s), isUnclear(s)], [false, false, true]));
+for (const s of ["", "はい、違います", "はい、止めて", "はいはどこ", "はいでもやめて", "ご視聴ありがとうございました", "配達が来たら教えて", "実行しないで", "まだ実行しないで", "実行しますか", "実験して", "実行したら教えて", "やってはだめ", "灰", "お願いだからやめて"])
+  test(`承諾ではない: ${s}`, () => assert.equal(isYes(s), false));

@@ -40,7 +40,17 @@ export type Result = {
   frame: string;
 };
 
-export type HubState = { sensors: Sensor[]; task: Task | null; queue: Task[]; busy: boolean };
+/** 声の指示のうち、ロボットが動くもの。承諾されるまで実行しない */
+export type Pending = {
+  id: string;
+  heard: string;
+  ask: string;
+  op: "plan" | "addSensor";
+  text: string;
+  action: string;
+};
+
+export type HubState = { sensors: Sensor[]; task: Task | null; queue: Task[]; busy: boolean; pending: Pending | null };
 
 export type HubEvent =
   | { type: "state"; state: HubState }

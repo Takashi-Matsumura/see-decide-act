@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HubEvent, HubState, Result } from "@/lib/types";
 
-const EMPTY: HubState = { sensors: [], task: null, queue: [], busy: false };
+const EMPTY: HubState = { sensors: [], task: null, queue: [], busy: false, pending: null };
 
 /** サーバの状態を購読する。onResult は購読を張り直さずに最新の関数を呼ぶ */
 export function useHub(onResult?: (r: Result) => void) {
