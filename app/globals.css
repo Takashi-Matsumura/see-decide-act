@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-ink: #101513;
+  --color-panel: #1d2521;
+  --color-line: #3b4841;
+  --color-paper: #eef3ec;
+  --color-muted: #a3b1a8;
+  --color-eye: #9be26b;
+  --color-arm: #ffb547;
+  --color-alert: #ff8a7a;
+  --font-sans: var(--font-geist-sans), "Hiragino Sans", sans-serif;
+  --font-mono: var(--font-geist-mono);
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+@layer components {
+  .btn {
+    @apply flex min-h-11 items-center justify-center rounded-md bg-eye px-5 font-semibold text-ink;
+  }
+  .btn-quiet {
+    @apply min-h-11 rounded-md px-3 text-muted underline underline-offset-4;
+  }
+  /* 16px 未満だと iOS が入力時に画面を拡大する */
+  .field {
+    @apply min-h-11 rounded-md border border-line bg-panel px-3 text-base text-paper;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-eye;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
