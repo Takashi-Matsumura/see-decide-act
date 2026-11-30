@@ -1,11 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { TEXT_LIMIT } from "@/lib/limits";
 import { emit, emitState, hub } from "@/lib/server/hub";
 import type { Pending } from "@/lib/types";
 import { dropSensor } from "@/lib/watch";
 
 const MAX_SENSORS = 3;
-const clean = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 120) : "");
+const clean = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 /** 返事がなければ取り消すまでの時間 */
 const CONFIRM_MS = Number(process.env.EYE_CONFIRM_MS ?? 20_000);
 
@@ -31,6 +32,8 @@ export function runCommand(b: Record<string, unknown>): { status: number; error:
   const s = hub.state;
   const text = clean(b.text);
   const action = clean(b.action);
+  if (text.length > TEXT_LIMIT || action.length > TEXT_LIMIT)
+    return fail(400, `指示は${TEXT_LIMIT}文字までです`);
   if (b.op === "confirm" || b.op === "reject") {
     // 表示されていたものと違う確認を、誤って承諾させない
     const p = s.pending;

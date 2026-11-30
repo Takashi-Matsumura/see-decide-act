@@ -1,4 +1,5 @@
 import "server-only";
+import { TEXT_LIMIT } from "@/lib/limits";
 import { chat, obj, str } from "@/lib/server/vlm";
 
 /** 音声は Mac の中の whisper-server にだけ渡す。未設定なら使わない */
@@ -15,7 +16,8 @@ export async function transcribe(wav: Uint8Array<ArrayBuffer>): Promise<string> 
     method: "POST", body: form, signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error("stt");
-  return String((await res.json()).text ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const heard = String((await res.json()).text ?? "").replace(/\s+/g, " ").trim();
+  return heard.length <= TEXT_LIMIT ? heard : "";
 }
 
 const SYSTEM = `Classify a Japanese voice command for a camera robot. Output JSON only.

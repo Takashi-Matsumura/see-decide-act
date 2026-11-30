@@ -439,6 +439,59 @@ test("確認: 復唱した内容と、実行する内容が一致する", async 
   l.close();
 });
 
+test("確認: 読み上げが途中で切れる長さの復唱は出さない", async () => {
+  const l = listen();
+  await l.until(l.state);
+  const part = "あ".repeat(100);
+  const r = await talk("x", { op: "watch", text: part, action: `${part}しないで` });
+  assert.match(r.say, /言い直して/);
+  assert.equal(l.state().pending, null);
+  l.close();
+});
+
+test("確認: 出した復唱は、全文がそのまま音声合成に渡る", async () => {
+  const l = listen();
+  await l.until(l.state);
+  // 受け付けられる最長の復唱を探す
+  let ask = "";
+  for (let n = 120; n > 0 && !ask; n--) {
+    await talk("x", { op: "watch", text: "あ".repeat(n), action: "い".repeat(n) });
+    ask = l.state().pending?.ask ?? "";
+  }
+  assert.ok(ask.length > 150, `${ask.length}`);
+  fake.calls = [];
+  assert.equal((await post("/api/speak", { text: ask })).status, 200);
+  const q = fake.calls.find((c) => c.url.startsWith("/audio_query"));
+  assert.equal(new URL(q.url, "http://x").searchParams.get("text"), ask);
+  await command({ op: "cancel" });
+  l.close();
+});
+
+test("読み上げは、長すぎる文を切り詰めずに断る", async () => {
+  fake.calls = [];
+  assert.equal((await post("/api/speak", { text: "あ".repeat(201) })).status, 400);
+  assert.equal(fake.calls.length, 0);
+});
+
+test("文字の指示も、長すぎるものは切り詰めずに断る", async () => {
+  const long = "あ".repeat(121);
+  for (const b of [
+    { op: "find", text: long }, { op: "plan", text: long },
+    { op: "addSensor", text: long }, { op: "addSensor", text: "a", action: long },
+  ])
+    assert.equal((await command(b)).status, 400, b.op);
+  const l = listen();
+  await l.until(l.state);
+  assert.deepEqual([l.state().task, l.state().sensors], [null, []]);
+  l.close();
+});
+
+test("声: 長すぎる聞き取り結果は、切り詰めて解釈しない", async () => {
+  const r = await talk("あ".repeat(118) + "を運ばないで", PLAN);
+  assert.match(r.say, /聞き取れません/);
+  assert.equal(fake.calls.some((c) => c.url.includes("/chat/")), false);
+});
+
 test("確認: 実行できなかった確認は残さない", async () => {
   const l = listen();
   await l.until(l.state);
