@@ -257,7 +257,7 @@ export function Eye() {
         </p>
       </div>
       <p role="alert" className="text-sm text-alert empty:hidden">{problem || error}</p>
-      {running && <Talk onOpen={hush} onClose={() => endQuiet.current()} say={say} />}
+      {running && <Talk pendingId={state.pending?.id ?? ""} onOpen={hush} onClose={() => endQuiet.current()} say={say} />}
       <Controls state={state} command={command} />
       {shown ? (
         <section className="flex flex-col gap-3">
