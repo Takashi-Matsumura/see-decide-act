@@ -1,4 +1,5 @@
 import { requirePaired } from "@/lib/server/auth";
+import { SPEAK_LIMIT } from "@/lib/limits";
 import { readJson } from "@/lib/server/body";
 
 const BASE = process.env.EYE_VOICE_URL ?? "http://127.0.0.1:50021";
@@ -8,8 +9,10 @@ export async function POST(req: Request) {
   const denied = requirePaired(req);
   if (denied) return denied;
   const b = await readJson(req);
-  const text = typeof b?.text === "string" ? b.text.trim().slice(0, 200) : "";
-  if (!text) return Response.json({ error: "empty" }, { status: 400 });
+  const text = typeof b?.text === "string" ? b.text.trim() : "";
+  // 断られた端末は、自分の音声合成で全文を読み上げる
+  if (!text || text.length > SPEAK_LIMIT)
+    return Response.json({ error: "bad text" }, { status: 400 });
   try {
     const q = new URLSearchParams({ text, speaker: SPEAKER });
     const signal = AbortSignal.timeout(15_000);

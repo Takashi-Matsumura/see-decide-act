@@ -1,6 +1,7 @@
 "use client";
 import { type FormEvent, useState } from "react";
 import type { HubState } from "@/lib/types";
+import { Confirm } from "./Confirm";
 
 const TABS = [
   { op: "addSensor", name: "見張る", hint: "机の上にコップがある", go: "追加" },
@@ -15,6 +16,7 @@ type Props = {
 
 export function Controls({ state, command }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0]);
+  const { pending } = state;
   const [text, setText] = useState("");
   const [action, setAction] = useState("");
 
@@ -29,15 +31,8 @@ export function Controls({ state, command }: Props) {
 
   return (
     <section className="flex flex-col gap-3">
-      {state.pending && (
-        <div role="alertdialog" aria-label="実行の確認" className="flex flex-col gap-3 rounded-md border-2 border-arm p-4">
-          <p className="text-lg font-semibold">{state.pending.ask}</p>
-          <p className="text-sm text-muted">聞こえた言葉: {state.pending.heard}</p>
-          <div className="flex gap-2">
-            <button className="btn flex-1" onClick={() => command({ op: "confirm", id: state.pending?.id })}>実行する</button>
-            <button className="btn flex-1 bg-panel! text-paper!" onClick={() => command({ op: "reject", id: state.pending?.id })}>やめる</button>
-          </div>
-        </div>
+      {pending && (
+        <Confirm key={pending.id} pending={pending} onAnswer={(op) => command({ op, id: pending.id })} />
       )}
       <div className="flex gap-2">
         {TABS.map((t) => (

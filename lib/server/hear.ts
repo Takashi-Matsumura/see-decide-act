@@ -15,7 +15,8 @@ export async function transcribe(wav: Uint8Array<ArrayBuffer>): Promise<string> 
     method: "POST", body: form, signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error("stt");
-  return String((await res.json()).text ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  // 長さはここでは見ない。長くても停止だけは効かせるため、呼び出し側で先に停止を判定する
+  return String((await res.json()).text ?? "").replace(/\s+/g, " ").trim();
 }
 
 const SYSTEM = `Classify a Japanese voice command for a camera robot. Output JSON only.

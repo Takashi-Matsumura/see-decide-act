@@ -3,7 +3,9 @@ import { readBody } from "@/lib/server/body";
 import { propose, runCommand, sensorsFull } from "@/lib/server/commands";
 import { hub } from "@/lib/server/hub";
 import { interpret, sttUrl, transcribe } from "@/lib/server/hear";
-import { cleanAction, decodeWav, encodeWav, hasVoice, isNo, isStop, isUnclear, isYes, MAX_SECONDS, RATE } from "@/lib/voice";
+import { buildPending } from "@/lib/confirm";
+import { TEXT_LIMIT } from "@/lib/limits";
+import { cleanAction, decodeWav, encodeWav, hasVoice, hintsStop, isNo, isStop, isUnclear, isYes, MAX_SECONDS, RATE } from "@/lib/voice";
 
 const g = globalThis as typeof globalThis & { __eyeHearing?: boolean };
 const AGAIN = "動かすなら「実行して」、やめるなら「いいえ」と言ってください";
@@ -21,20 +23,27 @@ export async function POST(req: Request) {
   if (g.__eyeHearing) return Response.json({ error: "ほかの声を聞いています" }, { status: 429 });
 
   g.__eyeHearing = true;
-  // 話し始めた時点で出ていた確認にだけ答えられる。聞いている間に替わったものは承諾させない
+  // 話し始めた時点で端末に出ていた確認。サーバの今の状態から決めると、
+  // 録音している間に替わった、見ていない確認を承諾してしまう
+  const answering = req.headers.get("x-eye-pending") ?? "";
   const pending = hub.state.pending;
   const stops = hub.stops;
   try {
     const heard = await transcribe(encodeWav(pcm));
     if (!heard) return reply("", "聞き取れませんでした");
-    if (isStop(heard)) {
+    // 停止は、ほかのどの判定よりも先に見る
+    const long = heard.length > TEXT_LIMIT;
+    if (isStop(heard) || (long && hintsStop(heard))) {
       runCommand({ op: "cancel" });
       return reply(heard, "止めました");
     }
+    if (long) return reply("", "うまく聞き取れませんでした。短く言い直してください");
     if (isYes(heard) || isNo(heard)) {
       if (!pending) return reply(heard, "いま確認していることはありません");
+      if (pending.id !== answering)
+        return reply(heard, "確認の内容が変わりました。画面を見て、もう一度答えてください");
       const yes = isYes(heard);
-      const failed = runCommand({ op: yes ? "confirm" : "reject", id: pending.id });
+      const failed = runCommand({ op: yes ? "confirm" : "reject", id: answering });
       if (failed) return reply(heard, failed.error);
       if (!yes) return reply(heard, "取り消しました");
       return reply(heard, pending.op === "plan" ? "始めます" : "見張ります");
@@ -53,12 +62,10 @@ export async function POST(req: Request) {
     if (op === "plan" || (op === "watch" && action)) {
       const full = op === "watch" ? sensorsFull() : null;
       if (full) return reply(heard, full);
-      const ask =
-        op === "plan"
-          ? `「${text}」を行います。動かすなら「実行して」と言ってください`
-          : `「${text}」を見つけたら、「${action}」を行います。動かすなら「実行して」と言ってください`;
-      propose({ heard, ask, op: op === "plan" ? "plan" : "addSensor", text, action });
-      return reply(heard, ask);
+      const proposal = buildPending(op === "plan" ? "plan" : "addSensor", text, action, heard);
+      if (!proposal) return reply(heard, "うまく聞き取れませんでした。短く言い直してください");
+      propose(proposal);
+      return reply(heard, proposal.ask);
     }
     const failed = runCommand({ op: op === "watch" ? "addSensor" : op, text, action });
     if (failed) return reply(heard, failed.error);

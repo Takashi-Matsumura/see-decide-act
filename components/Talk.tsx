@@ -21,6 +21,8 @@ const LABEL: Record<Phase, string> = {
 };
 
 type Props = {
+  /** いま画面に出ている確認。話し始めた時点のものにだけ答える */
+  pendingId: string;
   /** 録音の前に呼ぶ。読み上げを止め、使える AudioContext を返す */
   onOpen: () => AudioContext;
   /** 録音が終わったら呼ぶ（失敗時も必ず） */
@@ -28,7 +30,7 @@ type Props = {
   say: (text: string) => void;
 };
 
-export function Talk({ onOpen, onClose, say }: Props) {
+export function Talk({ pendingId, onOpen, onClose, say }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [heard, setHeard] = useState("");
   const [error, setError] = useState("");
@@ -46,6 +48,7 @@ export function Talk({ onOpen, onClose, say }: Props) {
   async function talk() {
     if (phase === "listening") return stop.current();
     if (phase !== "idle") return;
+    const answering = pendingId;
     setError("");
     setHeard("");
     setPhase("opening");
@@ -78,7 +81,9 @@ export function Talk({ onOpen, onClose, say }: Props) {
       if (gone.current) return;
       setPhase("thinking");
       const wav = await toWav(new Blob(parts, { type: rec.mimeType }), ctx);
-      const res = await fetch("/api/voice", { method: "POST", body: wav });
+      const res = await fetch("/api/voice", {
+        method: "POST", body: wav, headers: { "X-Eye-Pending": answering },
+      });
       const out = await res.json();
       if (!res.ok) setError(out.error ?? "声の指示を処理できませんでした");
       else {

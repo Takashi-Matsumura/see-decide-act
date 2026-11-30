@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  cleanAction, decodeWav, encodeWav, hasVoice, isNo, isStop, isUnclear, isYes, MAX_SECONDS, RATE,
+  cleanAction, decodeWav, encodeWav, hasVoice, hintsStop, isNo, isStop, isUnclear, isYes, MAX_SECONDS, RATE,
 } from "../lib/voice.ts";
 
 const tone = (n, a) => Int16Array.from({ length: n }, (_, i) => a * Math.sin(i / 10));
@@ -44,3 +44,23 @@ for (const s of NO) test(`断り: ${s}`, () => assert.deepEqual([isYes(s), isNo(
 for (const s of UNCLEAR) test(`曖昧: ${s}`, () => assert.deepEqual([isYes(s), isNo(s), isUnclear(s)], [false, false, true]));
 for (const s of ["", "はい、違います", "はい、止めて", "はいはどこ", "はいでもやめて", "ご視聴ありがとうございました", "配達が来たら教えて", "実行しないで", "まだ実行しないで", "実行しますか", "実験して", "実行したら教えて", "やってはだめ", "灰", "お願いだからやめて"])
   test(`承諾ではない: ${s}`, () => assert.equal(isYes(s), false));
+
+// 即時停止する言い方は、長い発話に埋もれていても必ず拾う
+const STOP_FORMS = [
+  ..."止停泊留と".split("").flatMap((c) => ["め", "めて", "めろ"].map((e) => c + e)),
+  ..."止停留と".split("").flatMap((c) => ["まって", "まれ"].map((e) => c + e)),
+  ..."や辞".split("").flatMap((c) => ["め", "めて", "めろ"].map((e) => c + e)),
+  "ストップ", "ストップして", "ストップしろ", "ストック", "ストックして",
+  "停止", "停止して", "停止しろ", "中止", "中止して", "中断", "中断して",
+  "キャンセル", "キャンセルして", "待って", "まって",
+];
+for (const w of STOP_FORMS)
+  test(`停止の言葉は長い発話でも拾う: ${w}`, () => {
+    assert.equal(isStop(w), true);
+    for (const f of [w, [...w].join(" "), [...w].join("、"), [...w].join("。\n"), [...w].join("ー")])
+      assert.equal(hintsStop("あ".repeat(130) + f + "い".repeat(20)), true, JSON.stringify(f));
+  });
+test("停止の言葉がない長い発話では止めない", () => {
+  for (const s of ["あ".repeat(130), "ペンを箱に入れて。".repeat(20), "コップはどこですか。".repeat(20)])
+    assert.equal(hintsStop(s), false);
+});
