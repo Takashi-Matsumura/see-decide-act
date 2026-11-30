@@ -16,8 +16,8 @@ export const sensorsFull = () =>
   hub.state.sensors.length >= MAX_SENSORS ? `センサーは${MAX_SENSORS}個までです` : null;
 
 /** 承諾を待つ。新しい指示が来たら古い確認は捨てる */
-export function propose(p: Omit<Pending, "id">) {
-  const pending: Pending = { ...p, id: randomUUID() };
+export function propose(p: Omit<Pending, "id" | "expires">) {
+  const pending: Pending = { ...p, id: randomUUID(), expires: Date.now() + CONFIRM_MS };
   hub.state.pending = pending;
   emitState();
   setTimeout(() => {

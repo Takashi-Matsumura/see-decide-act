@@ -43,6 +43,8 @@ export type Result = {
 /** 声の指示のうち、ロボットが動くもの。承諾されるまで実行しない */
 export type Pending = {
   id: string;
+  /** 時間切れの時刻（Mac の時計） */
+  expires: number;
   heard: string;
   ask: string;
   op: "plan" | "addSensor";
@@ -53,7 +55,7 @@ export type Pending = {
 export type HubState = { sensors: Sensor[]; task: Task | null; queue: Task[]; busy: boolean; pending: Pending | null };
 
 export type HubEvent =
-  | { type: "state"; state: HubState }
+  | { type: "state"; state: HubState; /** 端末の時計とのずれを直すための、Mac の現在時刻 */ now: number }
   | { type: "result"; result: Result }
   | { type: "preview"; frame: string }
   /** 画面で再生中のロボットも止める */
