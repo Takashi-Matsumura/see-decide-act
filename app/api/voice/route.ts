@@ -4,7 +4,8 @@ import { propose, runCommand, sensorsFull } from "@/lib/server/commands";
 import { hub } from "@/lib/server/hub";
 import { interpret, sttUrl, transcribe } from "@/lib/server/hear";
 import { buildPending } from "@/lib/confirm";
-import { cleanAction, decodeWav, encodeWav, hasVoice, isNo, isStop, isUnclear, isYes, MAX_SECONDS, RATE } from "@/lib/voice";
+import { TEXT_LIMIT } from "@/lib/limits";
+import { cleanAction, decodeWav, encodeWav, hasVoice, hintsStop, isNo, isStop, isUnclear, isYes, MAX_SECONDS, RATE } from "@/lib/voice";
 
 const g = globalThis as typeof globalThis & { __eyeHearing?: boolean };
 const AGAIN = "動かすなら「実行して」、やめるなら「いいえ」と言ってください";
@@ -30,10 +31,13 @@ export async function POST(req: Request) {
   try {
     const heard = await transcribe(encodeWav(pcm));
     if (!heard) return reply("", "聞き取れませんでした");
-    if (isStop(heard)) {
+    // 停止は、ほかのどの判定よりも先に見る
+    const long = heard.length > TEXT_LIMIT;
+    if (isStop(heard) || (long && hintsStop(heard))) {
       runCommand({ op: "cancel" });
       return reply(heard, "止めました");
     }
+    if (long) return reply("", "うまく聞き取れませんでした。短く言い直してください");
     if (isYes(heard) || isNo(heard)) {
       if (!pending) return reply(heard, "いま確認していることはありません");
       if (pending.id !== answering)

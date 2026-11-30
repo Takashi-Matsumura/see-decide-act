@@ -62,6 +62,10 @@ const STOPS =
 export const isStop = (s: string) =>
   STOPS.test(s.replace(/[\s。、，．！!？?.…ー〜~]/gu, "").replace(LEAD, "").replace(/(?<=[てれプク])(?:もう|ちょっと|早く|はやく)/gu, ""));
 
+/** 長すぎて解釈しない発話に、停止らしい言葉があるか。誤って止まるほうが、止まらないより安全 */
+export const hintsStop = (s: string) =>
+  /[止停泊留と]め(?:て|ろ)|[止停と]ま(?:って|れ)|[や辞]め(?:て|ろ)|ストップ|停止|中止|待って|まって/u.test(s);
+
 const bare = (s: string) => s.replace(/[\s。、，．！!？?.…ー〜~]/gu, "");
 
 /**

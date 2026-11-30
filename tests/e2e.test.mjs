@@ -486,9 +486,29 @@ test("文字の指示も、長すぎるものは切り詰めずに断る", async
   l.close();
 });
 
+test("声: 長くても、停止は必ず効く", async () => {
+  const l = listen();
+  await l.until(l.state);
+  for (const heard of [
+    "止めて、".repeat(60),
+    "ちょっと、" + "ストップ、".repeat(40),
+    "あ".repeat(130) + "、止めて",
+    "待って、" + "そうじゃなくて".repeat(20),
+  ]) {
+    assert.ok(heard.length > 120);
+    await command({ op: "plan", text: "ペンを箱に入れて" });
+    await l.until(() => l.state().task);
+    const r = await talk(heard, {});
+    assert.equal(r.say, "止めました", heard.slice(0, 12));
+    assert.equal(fake.calls.some((c) => c.url.includes("/chat/")), false);
+    await l.until(() => l.state().task === null);
+  }
+  l.close();
+});
+
 test("声: 長すぎる聞き取り結果は、切り詰めて解釈しない", async () => {
   const r = await talk("あ".repeat(118) + "を運ばないで", PLAN);
-  assert.match(r.say, /聞き取れません/);
+  assert.match(r.say, /言い直して/);
   assert.equal(fake.calls.some((c) => c.url.includes("/chat/")), false);
 });
 
