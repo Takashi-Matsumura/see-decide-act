@@ -29,6 +29,16 @@ export function Controls({ state, command }: Props) {
 
   return (
     <section className="flex flex-col gap-3">
+      {state.pending && (
+        <div role="alertdialog" aria-label="実行の確認" className="flex flex-col gap-3 rounded-md border-2 border-arm p-4">
+          <p className="text-lg font-semibold">{state.pending.ask}</p>
+          <p className="text-sm text-muted">聞こえた言葉: {state.pending.heard}</p>
+          <div className="flex gap-2">
+            <button className="btn flex-1" onClick={() => command({ op: "confirm", id: state.pending?.id })}>実行する</button>
+            <button className="btn flex-1 bg-panel! text-paper!" onClick={() => command({ op: "reject", id: state.pending?.id })}>やめる</button>
+          </div>
+        </div>
+      )}
       <div className="flex gap-2">
         {TABS.map((t) => (
           <button

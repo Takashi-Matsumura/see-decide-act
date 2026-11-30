@@ -78,7 +78,7 @@ before(async () => {
   child = spawn(process.execPath, ["scripts/eye.mjs"], {
     env: {
       ...process.env, EYE_HOST: "127.0.0.1", EYE_PORT: PORT, EYE_TLS_PORT: TLS,
-      EYE_VLM_URL: url, EYE_VOICE_URL: url, EYE_STT_URL: url,
+      EYE_VLM_URL: url, EYE_VOICE_URL: url, EYE_STT_URL: url, EYE_CONFIRM_MS: "900",
     },
   });
   child.stdout.on("data", (d) => (log += d));
@@ -313,12 +313,137 @@ test("声: 指示を実行する", async () => {
   await l.until(() => l.state().sensors.length === 1);
   assert.equal(l.state().sensors[0].action, "");
   await talk("コップがあったら箱に運んで", { op: "watch", text: "コップがある", action: "箱に運んで" });
+  assert.equal(l.state().sensors.length, 1, "承諾の前に登録しない");
+  assert.equal((await talk("実行して", {})).say, "見張ります");
   await l.until(() => l.state().sensors.length === 2);
   assert.equal(l.state().sensors[1].action, "箱に運んで");
 
   const none = await talk("いい天気ですね", { op: "unknown", text: "", action: "" });
   assert.match(none.say, /できません/);
   for (const s of l.state().sensors) await command({ op: "removeSensor", id: s.id });
+  l.close();
+});
+
+const PLAN = { op: "plan", text: "ペンを箱に入れて", action: "" };
+
+test("確認: 声の「動かす」は、承諾するまで実行しない", async () => {
+  const l = listen();
+  await l.until(l.state);
+  const asked = await talk("ペンを箱に入れて", PLAN);
+  assert.match(asked.say, /「ペンを箱に入れて」を行います。動かすなら/);
+  await l.until(() => l.state().pending);
+  assert.equal(l.state().task, null);
+
+  // 曖昧な返事や無関係な言葉では動かず、聞き返す
+  for (const t of ["はい。", "うん", "お願いします", "いいです", "大丈夫です", "結構です"]) {
+    assert.match((await talk(t, PLAN)).say, /実行して.*いいえ/);
+    assert.equal(l.state().task, null);
+  }
+  assert.match((await talk("えっと", { op: "unknown", text: "", action: "" })).say, /実行して.*いいえ/);
+
+  const yes = await talk("はい、実行してください。", PLAN);
+  assert.equal(yes.say, "始めます");
+  assert.equal(fake.calls.some((c) => c.url.includes("/chat/")), false, "承諾は AI に判断させない");
+  await l.until(() => l.state().task?.text === "ペンを箱に入れて" && !l.state().pending);
+  await command({ op: "cancel" });
+  l.close();
+});
+
+test("確認: いいえ、停止、時間切れで取り消す", async () => {
+  const l = listen();
+  await l.until(l.state);
+  for (const end of [
+    async () => assert.equal((await talk("いいえ", {})).say, "取り消しました"),
+    async () => assert.equal((await talk("止めて", {})).say, "止めました"),
+    () => new Promise((r) => setTimeout(r, 1100)),
+  ]) {
+    await talk("x", PLAN);
+    await l.until(() => l.state().pending);
+    await end();
+    await l.until(() => !l.state().pending);
+    assert.match((await talk("実行して", {})).say, /ありません/);
+    assert.equal(l.state().task, null);
+  }
+  l.close();
+});
+
+test("確認: 画面のボタンは、表示中の確認にだけ効く", async () => {
+  const l = listen();
+  await l.until(l.state);
+  await talk("x", PLAN);
+  const old = (await l.until(() => l.state().pending)).id;
+  await talk("y", { ...PLAN, text: "別の指示" });
+  await l.until(() => l.state().pending?.text === "別の指示");
+  for (const id of [old, undefined, null, "x"])
+    assert.equal((await command({ op: "confirm", id })).status, 409);
+  assert.equal(l.state().task, null);
+  const { id } = l.state().pending;
+  assert.equal((await command({ op: "confirm", id })).status, 200);
+  await l.until(() => l.state().task?.text === "別の指示");
+  assert.equal((await command({ op: "confirm", id })).status, 409, "二度は効かない");
+  await command({ op: "cancel" });
+  l.close();
+});
+
+test("確認: 実行できなかった確認は残さない", async () => {
+  const l = listen();
+  await l.until(l.state);
+  await talk("x", { op: "watch", text: "コップがある", action: "運んで" });
+  const { id } = await l.until(() => l.state().pending);
+  const add = (t) => command({ op: "addSensor", text: t });
+  // 登録すると確認は消えるため、消えた確認は実行できない
+  await add("a");
+  assert.equal((await command({ op: "confirm", id })).status, 409);
+  await add("b");
+  await add("c");
+  const full = await talk("x", { op: "watch", text: "コップがある", action: "運んで" });
+  assert.match(full.say, /3個まで/);
+  await l.until(() => l.state().sensors.length === 3);
+  assert.equal(l.state().pending, null);
+  for (const s of l.state().sensors) await command({ op: "removeSensor", id: s.id });
+  l.close();
+});
+
+test("確認: 返事を聞いている間に替わった確認は承諾しない", async () => {
+  const l = listen();
+  await l.until(l.state);
+  await talk("x", PLAN);
+  await l.until(() => l.state().pending);
+  fake.delay = 400;
+  const yes = talk("実行して", {});
+  await new Promise((r) => setTimeout(r, 100));
+  await command({ op: "cancel" });
+  fake.delay = 0;
+  assert.match((await yes).say, /過ぎました/);
+  assert.equal(l.state().task, null);
+  l.close();
+});
+
+test("確認: 解釈している間に止めたら、確認も出さない", async () => {
+  const l = listen();
+  await l.until(l.state);
+  fake.delay = 200;
+  const asked = talk("x", PLAN);
+  await new Promise((r) => setTimeout(r, 300));
+  await command({ op: "cancel" });
+  assert.match((await asked).say, /止めたので/);
+  fake.delay = 0;
+  assert.equal(l.state().pending, null);
+  l.close();
+});
+
+test("確認: 探す、知らせるだけの見張り、文字の指示は待たせない", async () => {
+  const l = listen();
+  await l.until(l.state);
+  await talk("コップはどこ", { op: "find", text: "コップはどこ", action: "" });
+  await l.until(() => l.state().task?.kind === "find");
+  await command({ op: "plan", text: "ペンを取って" });
+  await l.until(() => l.state().task?.kind === "plan");
+  await command({ op: "cancel" });
+  await talk("人がいたら教えて", { op: "watch", text: "人がいる", action: "教えて" });
+  await l.until(() => l.state().sensors.length === 1);
+  assert.equal(l.state().pending, null);
+  await command({ op: "removeSensor", id: l.state().sensors[0].id });
   l.close();
 });
 
